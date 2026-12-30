@@ -1,0 +1,250 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DentVerify AI | Dental RCM & Eligibility Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0B0B0F] text-gray-100 min-h-screen font-sans">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-amber-500/20 pb-6 mb-8">
+      <div>
+        <span class="text-xs uppercase tracking-widest text-amber-400 font-semibold">RCM Automation Prototype</span>
+        <h1 class="text-3xl font-bold text-white mt-1">DentVerify <span class="text-amber-400">AI</span></h1>
+        <p class="text-gray-400 text-sm mt-1">TypeScript + Node.js + PostgreSQL Deterministic Eligibility & Claim Engine</p>
+      </div>
+      <div class="mt-4 md:mt-0 flex gap-2">
+        <button onclick="loadSample('approve')" class="px-3 py-1.5 text-xs bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 rounded hover:bg-emerald-500/20">Sample: Valid Claim</button>
+        <button onclick="loadSample('flag')" class="px-3 py-1.5 text-xs bg-amber-500/10 border border-amber-500/40 text-amber-300 rounded hover:bg-amber-500/20">Sample: Benefit Cap</button>
+        <button onclick="loadSample('deny')" class="px-3 py-1.5 text-xs bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded hover:bg-rose-500/20">Sample: Waiting Period</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div class="lg:col-span-7 space-y-6">
+        <div class="bg-[#14141B] border border-gray-800 rounded-xl p-5">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-amber-400 mb-2">
+            1. AI Unstructured Insurance Note Extractor
+          </label>
+          <textarea id="rawNotes" rows="3" class="w-full bg-[#0B0B0F] border border-gray-700 rounded-lg p-3 text-sm text-gray-200 focus:border-amber-400 focus:outline-none" placeholder="Paste raw call/fax notes here... e.g., Patient Sarah Jenkins (ID: DD-994821-TX), Delta Dental PPO active, needs Crown D2740 ($1200), remaining annual max $850, enrolled 14 mos, 6 mo wait."></textarea>
+          <button onclick="parseNotes()" id="parseBtn" class="mt-3 px-4 py-2 bg-amber-500 text-black font-semibold text-sm rounded-lg hover:bg-amber-400 transition">
+            Extract Fields with AI
+          </button>
+        </div>
+
+        <form id="verifyForm" class="bg-[#14141B] border border-gray-800 rounded-xl p-5 space-y-4">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400">2. Deterministic Guardrail Inputs</h2>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs text-gray-400">Patient Name</label>
+              <input id="patientName" type="text" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="Sarah Jenkins" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Subscriber ID</label>
+              <input id="subscriberId" type="text" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="DD-994821-TX" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Insurance Payer</label>
+              <input id="payerName" type="text" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="Delta Dental PPO" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">CDT Procedure Code</label>
+              <input id="cdtCode" type="text" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="D2740" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Estimated Cost ($)</label>
+              <input id="estimatedCost" type="number" step="0.01" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="1200" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Remaining Annual Max ($)</label>
+              <input id="remainingBenefit" type="number" step="0.01" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="850" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Waiting Period (Months)</label>
+              <input id="waitingPeriodMonths" type="number" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="6" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400">Months Enrolled</label>
+              <input id="monthsEnrolled" type="number" required class="w-full mt-1 bg-[#0B0B0F] border border-gray-700 rounded p-2 text-sm" value="14" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2">
+            <input id="isPolicyActive" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
+            <label for="isPolicyActive" class="text-sm text-gray-300">Policy Status is Active on Date of Service</label>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-600 text-black font-bold rounded-lg hover:opacity-90 transition">
+            Run Verification & Log to PostgreSQL
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-5 space-y-6">
+        <div id="resultCard" class="bg-[#14141B] border border-gray-800 rounded-xl p-5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">Verification Output</h2>
+          <div id="resultBody" class="text-sm text-gray-400">Submit a claim to see real-time adjudication & patient responsibility breakdown.</div>
+        </div>
+
+        <div class="bg-[#14141B] border border-gray-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400">PostgreSQL Audit Trail</h2>
+            <button onclick="fetchLogs()" class="text-xs text-gray-400 hover:text-white">Refresh</button>
+          </div>
+          <div id="auditLogs" class="space-y-3 max-h-[380px] overflow-y-auto pr-1 text-xs">
+            <p class="text-gray-500">Loading database records...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function loadSample(type) {
+      if (type === 'approve') {
+        document.getElementById('patientName').value = 'Marcus Vance';
+        document.getElementById('subscriberId').value = 'CIG-441029';
+        document.getElementById('payerName').value = 'Cigna Dental';
+        document.getElementById('cdtCode').value = 'D0120';
+        document.getElementById('estimatedCost').value = 180;
+        document.getElementById('remainingBenefit').value = 1500;
+        document.getElementById('waitingPeriodMonths').value = 0;
+        document.getElementById('monthsEnrolled').value = 8;
+        document.getElementById('isPolicyActive').checked = true;
+      } else if (type === 'flag') {
+        document.getElementById('patientName').value = 'Sarah Jenkins';
+        document.getElementById('subscriberId').value = 'DD-994821-TX';
+        document.getElementById('payerName').value = 'Delta Dental PPO';
+        document.getElementById('cdtCode').value = 'D2740';
+        document.getElementById('estimatedCost').value = 1200;
+        document.getElementById('remainingBenefit').value = 850;
+        document.getElementById('waitingPeriodMonths').value = 6;
+        document.getElementById('monthsEnrolled').value = 14;
+        document.getElementById('isPolicyActive').checked = true;
+      } else {
+        document.getElementById('patientName').value = 'Elena Rostova';
+        document.getElementById('subscriberId').value = 'MET-77310';
+        document.getElementById('payerName').value = 'MetLife PDP';
+        document.getElementById('cdtCode').value = 'D2750';
+        document.getElementById('estimatedCost').value = 1100;
+        document.getElementById('remainingBenefit').value = 2000;
+        document.getElementById('waitingPeriodMonths').value = 12;
+        document.getElementById('monthsEnrolled').value = 4;
+        document.getElementById('isPolicyActive').checked = true;
+      }
+    }
+
+    async function parseNotes() {
+      const rawText = document.getElementById('rawNotes').value;
+      if (!rawText.trim()) return alert('Paste some notes first!');
+      const btn = document.getElementById('parseBtn');
+      btn.innerText = 'Parsing...';
+      try {
+        const res = await fetch('/api/parse-notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rawText })
+        });
+        const json = await res.json();
+        if (json.data) {
+          const d = json.data;
+          document.getElementById('patientName').value = d.patientName || '';
+          document.getElementById('subscriberId').value = d.subscriberId || '';
+          document.getElementById('payerName').value = d.payerName || '';
+          document.getElementById('cdtCode').value = d.cdtCode || '';
+          document.getElementById('estimatedCost').value = d.estimatedCost || 0;
+          document.getElementById('remainingBenefit').value = d.remainingBenefit || 0;
+          document.getElementById('waitingPeriodMonths').value = d.waitingPeriodMonths || 0;
+          document.getElementById('monthsEnrolled').value = d.monthsEnrolled || 0;
+          document.getElementById('isPolicyActive').checked = Boolean(d.isPolicyActive);
+        }
+      } finally {
+        btn.innerText = 'Extract Fields with AI';
+      }
+    }
+
+    document.getElementById('verifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        patientName: document.getElementById('patientName').value,
+        subscriberId: document.getElementById('subscriberId').value,
+        payerName: document.getElementById('payerName').value,
+        cdtCode: document.getElementById('cdtCode').value,
+        estimatedCost: Number(document.getElementById('estimatedCost').value),
+        remainingBenefit: Number(document.getElementById('remainingBenefit').value),
+        waitingPeriodMonths: Number(document.getElementById('waitingPeriodMonths').value),
+        monthsEnrolled: Number(document.getElementById('monthsEnrolled').value),
+        isPolicyActive: document.getElementById('isPolicyActive').checked,
+        rawNotes: document.getElementById('rawNotes').value
+      };
+
+      const res = await fetch('/api/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        document.getElementById('resultBody').innerHTML = `<div class="text-rose-400">Validation Error: ${JSON.stringify(data.issues || data.error)}</div>`;
+        return;
+      }
+
+      const v = data.validation;
+      const badgeColor = v.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+                         v.status === 'FLAGGED' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+                         'bg-rose-500/20 text-rose-300 border-rose-500/40';
+
+      document.getElementById('resultBody').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex justify-between items-center">
+            <span class="px-2.5 py-1 rounded border text-xs font-bold ${badgeColor}">${v.status}</span>
+            <span class="text-xs text-gray-500">Audit ID: ${data.auditRecord.id.slice(0, 8)}...</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 bg-[#0B0B0F] p-3 rounded-lg border border-gray-800">
+            <div>
+              <p class="text-xs text-gray-400">Insurance Payout</p>
+              <p class="text-lg font-bold text-emerald-400">$${v.insurancePayout.toFixed(2)}</p>
+            </div>
+            <div>
+              <p class="text-xs text-gray-400">Patient Responsibility</p>
+              <p class="text-lg font-bold text-amber-400">$${v.patientResponsibility.toFixed(2)}</p>
+            </div>
+          </div>
+          ${v.flags.length ? `<div class="space-y-1">${v.flags.map(f => `<div class="text-xs text-rose-300 bg-rose-500/10 p-2 rounded border border-rose-500/20">⚠ ${f}</div>`).join('')}</div>` : '<p class="text-xs text-emerald-400">✓ All deterministic RCM checks passed.</p>'}
+        </div>
+      `;
+      fetchLogs();
+    });
+
+    async function fetchLogs() {
+      const res = await fetch('/api/logs');
+      const logs = await res.json();
+      const container = document.getElementById('auditLogs');
+      if (!logs.length) {
+        container.innerHTML = '<p class="text-gray-500">No verification runs logged yet.</p>';
+        return;
+      }
+      container.innerHTML = logs.map(log => {
+        const color = log.status === 'APPROVED' ? 'text-emerald-400' : log.status === 'FLAGGED' ? 'text-amber-400' : 'text-rose-400';
+        return `
+          <div class="bg-[#0B0B0F] border border-gray-800 p-3 rounded-lg">
+            <div class="flex justify-between font-semibold">
+              <span class="text-gray-200">${log.patientName} (${log.cdtCode})</span>
+              <span class="${color}">${log.status}</span>
+            </div>
+            <div class="text-gray-400 mt-1 flex justify-between">
+              <span>Ins: $${log.insurancePays} | Pt: $${log.patientPays}</span>
+              <span>${log.processingTimeMs}ms</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    fetchLogs();
+  </script>
+</body>
+</html>
